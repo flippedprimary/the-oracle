@@ -108,27 +108,55 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 .chip.mapa{background:#1f4f7a}.chip.pregunta{background:#6b4f12}.chip.oraculo{background:#4b3f8a}.chip.fin{background:#1f6b3f}.chip.historia{background:#444}
 .kpi{background:#14152b;border:1px solid #33366a;border-radius:8px;padding:4px 10px}
 .det td,.det th{padding:4px 6px;border-bottom:1px solid #33366a;vertical-align:top;text-align:left}
+#cover-cv{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:none}
+body.on-cover #cover-cv{display:block}
+.cover{position:relative;z-index:1}
+.cover-wrap{display:flex;gap:40px;align-items:center;justify-content:center;flex-wrap:wrap;max-width:1150px;width:100%}
+.cover-hero{flex:1 1 420px;text-align:center}
+.cover-card{flex:0 1 420px;background:linear-gradient(180deg,#24264add,#1a1b33ee);backdrop-filter:blur(6px)}
+.kicker{color:#cbb8ff;letter-spacing:10px;font-size:1.05em;margin-top:18px}
+.cover-title{font-size:clamp(2.2em,5vw,3.6em);margin:.15em 0;line-height:1.05;background:linear-gradient(180deg,#ffe8a3,#f2c14e 55%,#c9892a);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 4px 0 #000) drop-shadow(0 0 18px #f2c14e55)}
+.cover-tag{font-size:1.15em;line-height:1.6;color:#e9e4ff;max-width:520px;margin:10px auto}
+.cover-meta{color:var(--muted);font-size:.9em;margin-top:8px}
+.orb{position:relative;width:190px;height:190px;margin:0 auto}
+.orb-core{position:absolute;inset:38px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff7d6,#f2c14e 30%,#a47cff 62%,#2a1f5c 100%);box-shadow:0 0 40px #a47cff,0 0 90px #f2c14e66;animation:pulse 3.2s ease-in-out infinite;display:flex;align-items:center;justify-content:center}
+.orb-eye{width:42px;height:42px;border-radius:50%;background:radial-gradient(circle,#0f1020 35%,#3a2a6a 36%,#3a2a6a 55%,transparent 56%);animation:look 6s ease-in-out infinite}
+.orb-ring{position:absolute;inset:0;border-radius:50%;border:2px dashed #a47cffaa;animation:spin 18s linear infinite}
+.orb-ring.r2{inset:16px;border:2px dotted #f2c14e99;animation-duration:11s;animation-direction:reverse}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes look{0%,100%{transform:translate(0,0)}25%{transform:translate(-8px,2px)}50%{transform:translate(6px,-3px)}75%{transform:translate(3px,5px)}}
+.btn.oraculo-btn{background:linear-gradient(180deg,#b79bff,#7a52e0);color:#fff;box-shadow:0 4px 0 #3e2a86}
+.btn.oraculo-btn:active{box-shadow:0 2px 0 #3e2a86}
+@media (prefers-reduced-motion:reduce){.orb-core,.orb-ring,.orb-eye{animation:none}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
 </head>
 <body>
 
 <!-- PANTALLA INICIO -->
-<section id="s-start" class="screen on" aria-labelledby="t1">
-  <div class="card">
-    <div class="pix sub">THE ORACLE · EL DESAFÍO DEL CONOCIMIENTO</div>
-    <h1 id="t1">El desafío del conocimiento</h1>
-    <div class="sub" id="meta"></div>
-    <label for="nombre">Nombre y apellidos</label>
-    <input id="nombre" autocomplete="name" maxlength="80">
-    <label for="grupo">Grupo</label>
-    <select id="grupo"><option value="">Selecciona tu grupo</option><option>Grupo 7</option><option>Grupo 8</option><option>Grupo 9</option><option>Grupo 10</option><option>Grupo 11</option><option>Grupo 12</option><option>Grupo 13</option><option>Grupo 14</option></select>
-    <div class="row">
-      <button class="btn" id="b-start">Comenzar la aventura</button>
-      <button class="btn sec" id="b-a11y" type="button" aria-pressed="false">Texto grande</button>
+<canvas id="cover-cv" aria-hidden="true"></canvas>
+<section id="s-start" class="screen on cover" aria-labelledby="t1">
+  <div class="cover-wrap">
+    <div class="cover-hero">
+      <div class="orb" aria-hidden="true"><div class="orb-ring r1"></div><div class="orb-ring r2"></div><div class="orb-core"><div class="orb-eye"></div></div></div>
+      <div class="pix kicker">THE ORACLE</div>
+      <h1 id="t1" class="cover-title">El desafío del conocimiento</h1>
+      <p class="cover-tag"><span id="n-mundos">Varios</span> mundos. Ocho enigmas en cada uno. Un Oráculo que no pregunta qué sabes, sino <strong>cómo piensas</strong>.</p>
+      <div class="cover-meta" id="meta"></div>
     </div>
-    <button class="linkbtn" id="b-docente" type="button">Soy el Oráculo (acceso docente)</button>
-    <p class="status" id="resume-info"></p>
+    <div class="card cover-card">
+      <label for="nombre">Nombre y apellidos</label>
+      <input id="nombre" autocomplete="name" maxlength="80" placeholder="Escribe tu nombre completo">
+      <label for="grupo">Grupo</label>
+      <select id="grupo"><option value="">Selecciona tu grupo</option><option>Grupo 7</option><option>Grupo 8</option><option>Grupo 9</option><option>Grupo 10</option><option>Grupo 11</option><option>Grupo 12</option><option>Grupo 13</option><option>Grupo 14</option></select>
+      <div class="row">
+        <button class="btn" id="b-start">⚔ Comenzar la aventura</button>
+        <button class="btn oraculo-btn" id="b-docente" type="button">👁 Soy el Oráculo</button>
+      </div>
+      <button class="linkbtn" id="b-a11y" type="button" aria-pressed="false">Texto grande</button>
+      <p class="status" id="resume-info"></p>
+    </div>
   </div>
 </section>
 
@@ -348,7 +376,7 @@ function goSesion(n,modo){location.hash=n?("s="+n+(modo?"&modo="+modo:"")):(modo
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return JSON.parse(localStorage.getItem("oracle:"+A.id+":"+k))}catch(e){return null}},set(k,v){try{localStorage.setItem("oracle:"+A.id+":"+k,JSON.stringify(v))}catch(e){}}};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on"));$("game").classList.remove("on");try{$("tab-ses").style.display=(typeof SELECTED!=="undefined"&&SELECTED&&!DOCENTE&&["s-chars","s-story","game","s-oracle","s-end"].includes(id))?"block":"none"}catch(e){};if(id==="game")$("game").classList.add("on");else if($(id))$(id).classList.add("on")}
+function show(id){document.body.classList.toggle("on-cover",id==="s-start");document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on"));$("game").classList.remove("on");try{$("tab-ses").style.display=(typeof SELECTED!=="undefined"&&SELECTED&&!DOCENTE&&["s-chars","s-story","game","s-oracle","s-end"].includes(id))?"block":"none"}catch(e){};if(id==="game")$("game").classList.add("on");else if($(id))$(id).classList.add("on")}
 
 // ---------- ESTADO ----------
 const S = store.get("state") || {
@@ -886,8 +914,26 @@ $("p-save").onclick=async()=>{const d=new Date($("p-desde").value).getTime(),h=n
   if(!(h>d)){$("p-status").textContent="La fecha de cierre debe ser posterior a la de apertura.";return}
   await accionAcceso({modo:"programar",desde:d,hasta:h,conCodigo:$("p-cod").checked?"1":"0"});$("m-prog").classList.remove("on")};
 
+// ---------- PORTADA ANIMADA ----------
+(function cover(){
+  const c=$("cover-cv"),x=c.getContext("2d");let W,H,stars=[],glyphs=[];const G=["?","!","∞","◇","△","☼","✦","⚖","⌘","☉"];
+  function rs(){W=c.width=innerWidth;H=c.height=innerHeight;stars=Array.from({length:Math.round(W*H/5000)},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.6+.3,t:Math.random()*6}));
+    glyphs=Array.from({length:18},()=>({x:Math.random()*W,y:Math.random()*H,v:.15+Math.random()*.35,g:G[Math.floor(Math.random()*G.length)],s:14+Math.random()*22,a:Math.random()*6}))}
+  rs();addEventListener("resize",rs);
+  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  (function f(){if(document.body.classList.contains("on-cover")){
+    const g=x.createRadialGradient(W*.5,H*.45,50,W*.5,H*.5,Math.max(W,H)*.75);g.addColorStop(0,"#2a1f5c");g.addColorStop(.55,"#141436");g.addColorStop(1,"#07070f");x.fillStyle=g;x.fillRect(0,0,W,H);
+    const tt=performance.now()/1000;
+    stars.forEach(s=>{x.globalAlpha=.4+.6*Math.abs(Math.sin(tt*.8+s.t));x.fillStyle="#fff";x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill()});
+    x.globalAlpha=.18;x.strokeStyle="#cbb8ff";x.lineWidth=1;x.beginPath();for(let i=0;i<stars.length-1;i+=9){const a=stars[i],b=stars[i+1];if(Math.hypot(a.x-b.x,a.y-b.y)<160){x.moveTo(a.x,a.y);x.lineTo(b.x,b.y)}}x.stroke();
+    glyphs.forEach(o=>{if(!reduce){o.y-=o.v;if(o.y<-30){o.y=H+30;o.x=Math.random()*W}}x.globalAlpha=.12+.1*Math.sin(tt+o.a);x.fillStyle="#f2c14e";x.font=`${o.s}px serif`;x.fillText(o.g,o.x,o.y)});
+    x.globalAlpha=1}
+    requestAnimationFrame(f)})();
+})();
+document.body.classList.toggle("on-cover",$("s-start").classList.contains("on"));
+
 // ---------- ARRANQUE ----------
-$("meta").textContent=`${A.asignatura}`;
+$("meta").textContent=`${A.asignatura}`;$("n-mundos").textContent=["Un","Dos","Tres","Cuatro","Cinco","Seis","Siete","Ocho","Nueve","Diez","Once","Doce","Trece","Catorce","Quince"][ALL.length-1]||String(ALL.length);
 $("cap").textContent=A.capitulo;$("story").innerHTML=A.narrativa.map(p=>"<p>"+esc(p)+"</p>").join("");$("mision").textContent=A.mision;
 $("t3").textContent=A.titulo;
 $("b-play").textContent=`Entrar en ${V.lugar}`;
@@ -905,6 +951,11 @@ $("b-start").onclick=()=>{
   show("s-ses");pintarEstadoTiles();
 };
 function enterSession(){
+  if(S.fin){ // ya completó esta sesión: guarda un resumen y empieza un nuevo intento desde las preguntas
+    (S.intentosPrevios=S.intentosPrevios||[]).push({fin:S.fin,primera:firstCount(),completadas:okCount(),valoracion:S.valoracion?S.valoracion.global:""});
+    Object.assign(S,{recorrido:1,vidas:3,zonas:{},vidasPerdidas:0,reinicios:0,pistas:0,oraculo:{},oIdx:0,enviado:false,fin:null,valoracion:null,histRec:[],racha:0,vidasExtra:0,portalAvisado:false,oEntrada:null,inicio:Date.now(),zonaActual:""});
+    player.x=16.5*T;player.y=25.5*T;save();
+  }
   S.nombre=PERFIL.nombre;S.grupo=PERFIL.grupo;if(!S.personaje&&PERFIL.personaje)S.personaje=PERFIL.personaje;
   if(!S.inicio)S.inicio=Date.now();save();
   if(S.fin){finish();return}
