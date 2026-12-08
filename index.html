@@ -89,6 +89,9 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 .val ul{margin:6px 0 0;padding-left:20px}.val li{margin:3px 0;line-height:1.45}
 .val .p{color:#9ff0bf}.val .m{color:#ffd59a}.val .e{color:#ff9b9b}
 .val .glob{background:#2b2350;border-left:4px solid var(--violet);padding:10px 12px;border-radius:6px}
+.ses .acc{display:block;margin-top:4px;font-size:.78em;font-weight:bold}
+.ses .acc.on{color:#5fd38d}.ses .acc.off{color:#ff9b9b}.ses .acc.prog{color:#f2c14e}
+.codigo{font-size:1.6em;font-weight:bold;letter-spacing:6px;color:var(--gold);background:#14152b;border:2px solid var(--gold);border-radius:8px;padding:2px 12px}
 #tab-ses{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:30;background:#24264aee;color:var(--ink);border:2px solid var(--gold);border-radius:20px;padding:6px 16px;display:none}
 .linkbtn{background:none;border:none;color:var(--muted);text-decoration:underline;margin-top:14px;padding:4px}
 #s-doc{display:none;position:fixed;inset:0;background:var(--bg);z-index:5;flex-direction:column}
@@ -150,6 +153,10 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
     <h2 id="d-title">Panel del Oráculo</h2>
     <select id="d-grupo" aria-label="Filtrar por grupo"><option value="">Todos los grupos</option></select>
     <select id="d-ses" aria-label="Cambiar de sesión"></select>
+    <span class="kpi" id="d-acc">Acceso: …</span>
+    <button class="btn" id="d-open" style="margin:0">Abrir ahora</button>
+    <button class="btn sec" id="d-close" style="margin:0">Cerrar</button>
+    <button class="btn sec" id="d-prog" style="margin:0">Programar…</button>
     <span class="kpi" id="d-kpi"></span>
     <span class="sub" id="d-status"></span>
     <button class="btn sec" id="d-exit" style="margin:0">Salir</button>
@@ -167,6 +174,29 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
   </div>
 </div>
 <button id="tab-ses">⟵ Sesiones</button>
+
+<!-- ACCESO A LA SESIÓN (ALUMNADO) -->
+<section id="s-gate" class="screen" aria-labelledby="g-title">
+  <div class="card">
+    <div class="pix sub">THE ORACLE</div>
+    <h2 id="g-title">Sesión cerrada</h2>
+    <p id="g-msg" style="line-height:1.6"></p>
+    <div id="g-code" style="display:none"><label for="g-input">Código de acceso</label><input id="g-input" inputmode="numeric" maxlength="8" autocomplete="off"></div>
+    <div class="row"><button class="btn" id="g-go" style="display:none">Entrar</button><button class="btn sec" id="g-back">Volver a las sesiones</button></div>
+    <p class="status" id="g-status"></p>
+  </div>
+</section>
+<div class="modal" id="m-prog" role="dialog" aria-modal="true" aria-labelledby="p-title">
+  <div class="card">
+    <h2 id="p-title">Programar la apertura</h2>
+    <p class="sub">La sesión se abrirá y cerrará sola en estas fechas (por ejemplo, para que el alumnado repase).</p>
+    <label for="p-desde">Abrir desde</label><input id="p-desde" type="datetime-local">
+    <label for="p-hasta">Cerrar el</label><input id="p-hasta" type="datetime-local">
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="p-cod" style="width:auto"> Pedir código de acceso</label>
+    <div class="row"><button class="btn" id="p-save">Guardar</button><button class="btn sec" id="p-cancel">Cancelar</button></div>
+    <p class="status" id="p-status"></p>
+  </div>
+</div>
 
 <!-- SESIONES -->
 <section id="s-ses" class="screen" aria-labelledby="t-ses">
@@ -733,7 +763,7 @@ function startDocente(){
   const dcv=$("dcv");dcv.width=MW*T;dcv.height=MH*T;
   dcv.onclick=e=>{const r=dcv.getBoundingClientRect(),x=(e.clientX-r.left)*dcv.width/r.width,y=(e.clientY-r.top)*dcv.height/r.height;
     let best=null,bd=40;visibles().forEach(a=>{const d=Math.hypot(a.x*T-x,a.y*T-y-12);if(d<bd){bd=d;best=a}});if(best)detalle(best.id)};
-  pollDoc();DOC.timer=setInterval(pollDoc,5000);docLoop();
+  pollDoc();DOC.timer=setInterval(pollDoc,5000);docLoop();refrescarAcceso();setInterval(refrescarAcceso,60000);
 }
 async function pollDoc(){
   try{const j=await apiDoc({accion:"vivo",sesion:A.numSesion});
@@ -791,6 +821,69 @@ function detalle(id){
 }
 $("det-close").onclick=()=>{$("m-det").classList.remove("on");DOC.sel=null};
 
+
+// ---------- ACCESO A LAS SESIONES ----------
+let ESTADO=null;
+const conServidor=()=>!!ENDPOINT&&ENDPOINT.indexOf("http")===0;
+const fFecha=ms=>new Date(ms).toLocaleString("es-ES",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+async function cargarEstado(){try{const r=await fetch(ENDPOINT+"?accion=estado");const j=await r.json();ESTADO=j.ok?j.sesiones:null}catch(e){ESTADO=null}return ESTADO}
+function tokenOk(n,id){try{return localStorage.getItem("oracle:acc:S"+n)===String(id)}catch(e){return false}}
+function gate(n,msg,pideCodigo){
+  show("s-gate");$("g-title").textContent=pideCodigo?"Código de acceso":"Sesión cerrada";$("g-msg").textContent=msg;$("g-status").textContent="";
+  $("g-code").style.display=pideCodigo?"block":"none";$("g-go").style.display=pideCodigo?"":"none";$("g-input").value="";
+  if(pideCodigo)setTimeout(()=>$("g-input").focus(),30);
+  $("g-go").onclick=async()=>{const c=$("g-input").value.trim();if(!c)return;$("g-status").textContent="Comprobando…";
+    try{const r=await fetch(ENDPOINT+"?"+new URLSearchParams({accion:"entrar",sesion:n,codigo:c}));const j=await r.json();
+      if(j.ok){try{localStorage.setItem("oracle:acc:S"+n,String(j.id))}catch(e){}if(SELECTED&&n===A.numSesion)enterSession();else goSesion(n)}
+      else $("g-status").textContent="Código incorrecto o sesión cerrada."}catch(e){$("g-status").textContent="No se ha podido comprobar el código."}};
+}
+$("g-input").addEventListener("keydown",e=>{if(e.key==="Enter")$("g-go").click()});
+$("g-back").onclick=()=>{if(SELECTED)goSesion(0);else{show("s-ses");pintarEstadoTiles()}};
+async function puedeEntrar(n){
+  if(!conServidor())return true;
+  const E=await cargarEstado();
+  if(!E){gate(n,"No se ha podido comprobar si la sesión está abierta. Revisa tu conexión e inténtalo de nuevo.");return false}
+  const s=E[n];
+  if(!s||!s.abierta){gate(n,s&&s.modo==="programada"&&s.desde>Date.now()?`Esta sesión se abrirá el ${fFecha(s.desde)}.`:"Esta sesión está cerrada. El Oráculo la abrirá durante la clase en directo.");return false}
+  if(s.codigo&&!tokenOk(n,s.id)){gate(n,"Escribe el código de acceso que te ha dado tu docente en la clase.",true);return false}
+  return true;
+}
+async function pintarEstadoTiles(){
+  if(!conServidor())return;const E=await cargarEstado();
+  document.querySelectorAll(".ses .acc").forEach(sp=>{const s=E&&E[sp.dataset.n];
+    if(!s){sp.textContent="";return}
+    if(s.abierta){sp.className="acc on";sp.textContent=s.modo==="programada"?`Abierta hasta ${fFecha(s.hasta)}`:"Abierta ahora"}
+    else if(s.modo==="programada"&&s.desde>Date.now()){sp.className="acc prog";sp.textContent=`Se abre el ${fFecha(s.desde)}`}
+    else{sp.className="acc off";sp.textContent="Cerrada"}});
+}
+// Mientras se juega: si el Oráculo cierra la sesión, se bloquea (el progreso queda guardado)
+setInterval(async()=>{
+  if(DOCENTE||!SELECTED||!conServidor())return;
+  if(!["s-chars","s-story","s-oracle"].some(id=>$(id).classList.contains("on"))&&!$("game").classList.contains("on"))return;
+  const E=await cargarEstado();if(!E)return;const s=E[A.numSesion];
+  if(!s||!s.abierta||(s.codigo&&!tokenOk(A.numSesion,s.id))){paused=true;document.querySelectorAll(".modal.on").forEach(m=>m.classList.remove("on"));
+    gate(A.numSesion,"El Oráculo ha cerrado esta sesión. Tu progreso queda guardado en este navegador: podrás continuar cuando vuelva a abrirse.",false)}
+},45000);
+
+// ---------- Control de acceso en el panel del Oráculo ----------
+function pintarAcceso(j){
+  const a=j.acceso||{};let h;
+  if(j.abierta)h=`🔓 Abierta hasta ${fFecha(a.hasta)}`+(a.codigo?` · Código: <span class="codigo">${esc(a.codigo)}</span>`:" · sin código");
+  else if(a.modo==="programada"&&a.desde>Date.now())h=`📅 Programada: ${fFecha(a.desde)} → ${fFecha(a.hasta)}`+(a.codigo?` · Código: <span class="codigo">${esc(a.codigo)}</span>`:"");
+  else h="🔒 Cerrada";
+  $("d-acc").innerHTML="Acceso: "+h;
+}
+async function accionAcceso(params){try{const j=await apiDoc(Object.assign({accion:"acceso",sesion:A.numSesion},params));if(j.ok)pintarAcceso(j);else $("d-status").textContent=j.error==="fechas"?"Revisa las fechas.":"No se ha podido cambiar el acceso."}catch(e){$("d-status").textContent="Sin conexión con la hoja."}}
+async function refrescarAcceso(){try{const j=await apiDoc({accion:"verAcceso",sesion:A.numSesion});if(j.ok)pintarAcceso(j)}catch(e){}}
+$("d-open").onclick=()=>accionAcceso({modo:"abrir",horas:4});
+$("d-close").onclick=()=>{if(confirm("¿Cerrar la sesión? El alumnado que esté jugando quedará bloqueado (su progreso se guarda)."))accionAcceso({modo:"cerrar"})};
+$("d-prog").onclick=()=>{const pad=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);const now=new Date();
+  $("p-desde").value=pad(now);$("p-hasta").value=pad(new Date(now.getTime()+7*86400000));$("p-status").textContent="";$("m-prog").classList.add("on")};
+$("p-cancel").onclick=()=>$("m-prog").classList.remove("on");
+$("p-save").onclick=async()=>{const d=new Date($("p-desde").value).getTime(),h=new Date($("p-hasta").value).getTime();
+  if(!(h>d)){$("p-status").textContent="La fecha de cierre debe ser posterior a la de apertura.";return}
+  await accionAcceso({modo:"programar",desde:d,hasta:h,conCodigo:$("p-cod").checked?"1":"0"});$("m-prog").classList.remove("on")};
+
 // ---------- ARRANQUE ----------
 $("meta").textContent=`${A.asignatura}`;
 $("cap").textContent=A.capitulo;$("story").innerHTML=A.narrativa.map(p=>"<p>"+esc(p)+"</p>").join("");$("mision").textContent=A.mision;
@@ -807,7 +900,7 @@ $("b-start").onclick=()=>{
   if(n.length<3){$("nombre").focus();$("resume-info").textContent="Escribe tu nombre y apellidos para comenzar.";return}
   if(!g){$("grupo").focus();$("resume-info").textContent="Selecciona tu grupo.";return}
   PERFIL.nombre=n;PERFIL.grupo=g;savePerfil();
-  show("s-ses");
+  show("s-ses");pintarEstadoTiles();
 };
 function enterSession(){
   S.nombre=PERFIL.nombre;S.grupo=PERFIL.grupo;if(!S.personaje&&PERFIL.personaje)S.personaje=PERFIL.personaje;
@@ -824,8 +917,8 @@ const SESIONES=[
  ["T6 · 6.1–6.3","Clase 13"],["T6 · 6.4–6.6","Clases 14 y 15"],["T7 · 7.1–7.3","Clases 16 y 17"],
  ["T7 · 7.4–7.5","Clase 18"],["T8 · 8.1–8.6","Clase 19"],["Repaso","Clase 20"]];
 (function sesiones(){const box=$("sesgrid");for(let n=1;n<=15;n++){const b=document.createElement("button");b.className="ses";const av=ALL.find(a=>a.numSesion===n);const open=!!av;
-  const s=SESIONES[n-1];b.innerHTML=`<strong>Sesión ${n}</strong><small>${s[1]}<br><span style="white-space:nowrap">${s[0]}</span><br>${open?esc(av.mundo||""):"Próximamente"}</small>`;b.setAttribute("aria-label",`Sesión ${n}, ${s[1]}, ${s[0]}${open?", "+(av.mundo||""):", próximamente"}`);b.disabled=!open;b.dataset.n=n;
-  if(open){b.classList.add("open");b.onclick=()=>{if(SELECTED&&n===A.numSesion)enterSession();else goSesion(n)}}box.appendChild(b)}})();
+  const s=SESIONES[n-1];b.innerHTML=`<strong>Sesión ${n}</strong><small>${s[1]}<br><span style="white-space:nowrap">${s[0]}</span><br>${open?esc(av.mundo||""):"Próximamente"}</small>${open?`<span class="acc" data-n="${n}"></span>`:""}`;b.setAttribute("aria-label",`Sesión ${n}, ${s[1]}, ${s[0]}${open?", "+(av.mundo||""):", próximamente"}`);b.disabled=!open;b.dataset.n=n;
+  if(open){b.classList.add("open");b.onclick=async()=>{if(!(await puedeEntrar(n)))return;if(SELECTED&&n===A.numSesion)enterSession();else goSesion(n)}}box.appendChild(b)}})();
 (function chars(){const box=$("chars");CHARS.forEach(c=>{const b=document.createElement("button");b.className="char";b.setAttribute("aria-pressed","false");const cc=document.createElement("canvas");cc.width=48;cc.height=48;const x=cc.getContext("2d");x.imageSmoothingEnabled=false;drawChar(x,c,0,8,4,"down",0);b.appendChild(cc);const s=document.createElement("div");s.textContent=c.nombre;b.appendChild(s);
   b.onclick=()=>{box.querySelectorAll(".char").forEach(e=>e.setAttribute("aria-pressed","false"));b.setAttribute("aria-pressed","true");S.personaje=c.id;PERFIL.personaje=c.id;savePerfil();save();$("b-chars").disabled=false};box.appendChild(b)})})();
 $("b-chars").onclick=()=>show("s-story");
@@ -845,7 +938,7 @@ $("dl-go").onclick=async()=>{
   goSesion(+$("dl-ses").value,"oraculo");
 };
 if(DOCENTE){if(SELECTED&&claveDoc())startDocente();else{fillSesSelect($("dl-ses"),SEL||8);show("s-doclogin")}}
-else{if(SELECTED&&PERFIL.nombre&&PERFIL.grupo)enterSession();else if(location.hash==="#menu"&&PERFIL.nombre&&PERFIL.grupo)show("s-ses");resize();loop()}
+else{if(SELECTED&&PERFIL.nombre&&PERFIL.grupo)puedeEntrar(A.numSesion).then(ok=>{if(ok)enterSession()});else if(location.hash==="#menu"&&PERFIL.nombre&&PERFIL.grupo){show("s-ses");pintarEstadoTiles()}resize();loop()}
 </script>
 </body>
 </html>
