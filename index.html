@@ -154,7 +154,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
   <div class="cover-bg" role="img" aria-label="El Oráculo. El desafío del conocimiento. Estrategias Metodológicas para el Desarrollo del Pensamiento Crítico y Creativo"></div>
   <h1 id="t1" class="sr-only">El Oráculo · El desafío del conocimiento</h1>
   <div class="cover-panel">
-    <p class="cover-tag"><span id="n-mundos">Varios</span> mundos. Ocho enigmas en cada uno. Un Oráculo que no pregunta qué sabes, sino <strong>cómo piensas</strong>.</p>
+    <p class="cover-tag">Una gran aventura donde debes llegar al Oráculo que no pregunta qué sabes, sino <strong>cómo piensas</strong>.</p>
     <div class="fields">
       <div><label for="nombre">Nombre y apellidos</label><input id="nombre" autocomplete="name" maxlength="80" placeholder="Escribe tu nombre completo"></div>
       <div><label for="grupo">Grupo</label><select id="grupo"><option value="">Selecciona tu grupo</option><option>Grupo 7</option><option>Grupo 8</option><option>Grupo 9</option><option>Grupo 10</option><option>Grupo 11</option><option>Grupo 12</option><option>Grupo 13</option><option>Grupo 14</option></select></div>
@@ -938,7 +938,7 @@ $("p-save").onclick=async()=>{const d=new Date($("p-desde").value).getTime(),h=n
 document.body.classList.toggle("on-cover",$("s-start").classList.contains("on"));
 
 // ---------- ARRANQUE ----------
-$("meta").textContent=`${A.asignatura}`;$("n-mundos").textContent=["Un","Dos","Tres","Cuatro","Cinco","Seis","Siete","Ocho","Nueve","Diez","Once","Doce","Trece","Catorce","Quince"][ALL.length-1]||String(ALL.length);
+$("meta").textContent=`${A.asignatura}`;
 $("cap").textContent=A.capitulo;$("story").innerHTML=A.narrativa.map(p=>"<p>"+esc(p)+"</p>").join("");$("mision").textContent=A.mision;
 $("t3").textContent=A.titulo;
 $("b-play").textContent=`Entrar en ${V.lugar}`;
