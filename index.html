@@ -372,7 +372,7 @@ const DOCENTE = new URLSearchParams(location.hash.slice(1)).get("modo")==="oracu
 if(!PERFIL.id){PERFIL.id=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);try{localStorage.setItem("oracle:perfil",JSON.stringify(PERFIL))}catch(e){}}
 const V = Object.assign({singular:"faro",plural:"faros",verbo:"encender",participio:"encendido",lugar:"Noesia"},A.vocab||{});
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
-function goSesion(n,modo){location.hash=n?("s="+n+(modo?"&modo="+modo:"")):(modo==="salir"?"":"menu");location.reload()}
+function goSesion(n,modo){try{sessionStorage.setItem("oracle:nav","1")}catch(e){}location.hash=n?("s="+n+(modo?"&modo="+modo:"")):(modo==="salir"?"":"menu");location.reload()}
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return JSON.parse(localStorage.getItem("oracle:"+A.id+":"+k))}catch(e){return null}},set(k,v){try{localStorage.setItem("oracle:"+A.id+":"+k,JSON.stringify(v))}catch(e){}}};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -696,11 +696,21 @@ function payload(){
     minutos:Math.round(((S.fin||Date.now())-S.inicio)/60000),recorridos:S.recorrido,aciertos:okCount(),primera:firstCount(),
     vidasPerdidas:S.vidasPerdidas,reinicios:S.reinicios,pistas:S.pistas,zonas:z,oraculo:OQ.map(q=>({id:q.id,titulo:q.titulo,texto:q.texto,respuesta:S.oraculo[q.id]||""})),caso:A.oraculo.caso,preguntaGuia:A.preguntaGuia||"",valoracion:S.valoracion||null};
 }
-async function send(){
-  if(!ENDPOINT||ENDPOINT.indexOf("http")!==0){$("e-status").textContent="Descarga tu informe en PDF y entrégalo como indique tu docente.";return}
-  $("e-status").textContent="Enviando resultados al Oráculo…";
-  try{await fetch(ENDPOINT,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload())});S.enviado=true;save();$("e-status").textContent="Resultados enviados a tu docente. Descarga también tu informe en PDF."}
-  catch(e){$("e-status").textContent="No se han podido enviar los resultados. Pulsa «Reenviar resultados» o descarga tu informe en PDF."}
+async function send(intento){
+  intento=intento||0;
+  if(!conServidor()){$("e-status").textContent="Descarga tu informe en PDF y entrégalo como indique tu docente.";return}
+  if(S.enviado){$("e-status").textContent="✓ Tu trabajo ya está en manos del Oráculo. Puedes descargar tu informe en PDF.";return}
+  $("e-status").textContent=intento?"Reintentando el envío…":"Enviando tu trabajo al Oráculo…";
+  const p=payload();p.id=PERFIL.id;const key=`${PERFIL.id}_${A.numSesion}_${S.fin}`;
+  try{await fetch(ENDPOINT,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(p)})}catch(e){}
+  // Comprobamos que ha llegado; si no, reintentamos con esperas crecientes (evita saturar el servidor)
+  const espera=[4000,10000,25000,60000][Math.min(intento,3)]+Math.floor(Math.random()*3000);
+  setTimeout(async()=>{
+    let ok=false;try{const j=await fetch(ENDPOINT+"?"+new URLSearchParams({accion:"recibido",key})).then(r=>r.json());ok=!!j.recibido}catch(e){}
+    if(ok){S.enviado=true;save();$("e-status").textContent="✓ Tu trabajo ya está en manos del Oráculo. Descarga también tu informe en PDF."}
+    else if(intento<5)send(intento+1);
+    else $("e-status").textContent="No se ha podido confirmar el envío. Pulsa «Reenviar resultados» o descarga tu informe en PDF y entrégalo a tu docente.";
+  },espera);
 }
 function finish(){
   show("s-end");$("e-cierre").textContent=A.oraculo.cierre;$("e-title").textContent=A.oraculo.tituloFinal||"¡Misión cumplida!";
@@ -710,7 +720,7 @@ function finish(){
   $("e-val").innerHTML=htmlValoracion(S.valoracion);
   buildReport();if(!S.enviado)send();else $("e-status").textContent="Resultados ya enviados. Puedes descargar tu informe en PDF.";
 }
-$("b-resend").onclick=send;
+$("b-resend").onclick=()=>{S.enviado=false;send(0)};
 $("b-pdf").onclick=()=>{try{pdfInforme()}catch(e){htmlInforme()}};
 function fileBase(){return `TheOracle_Sesion${A.numSesion}_${(S.nombre||"estudiante").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"_")}`}
 function htmlInforme(){buildReport();const css="body{font-family:Arial,sans-serif;max-width:800px;margin:auto;padding:20px;color:#111}.q{border:1px solid #ccc;border-radius:6px;padding:8px 10px;margin:8px 0}.ans{white-space:pre-wrap;border-left:3px solid #6a54b8;padding-left:8px}";
@@ -767,11 +777,14 @@ function vivo(estado,forzar){
   if(DOCENTE||!SELECTED||!ENDPOINT||ENDPOINT.indexOf("http")!==0)return;
   if(estado)vivo.estado=estado;
   const now=Date.now(),pos=Math.round(player.x/T)+","+Math.round(player.y/T);
-  if(!forzar&&(now-lastVivo<10000||(pos===lastPos&&now-lastVivo<30000)))return;
+  // Pocas peticiones para que el servidor aguante a muchos estudiantes a la vez:
+  // eventos (respuestas) al momento con un mínimo de 3 s; posición cada 20 s si se mueve; si no, cada 60 s.
+  if(forzar){if(now-lastVivo<3000){clearTimeout(vivo._p);vivo._p=setTimeout(()=>vivo(null,true),3200);return}}
+  else if(now-lastVivo<20000||(pos===lastPos&&now-lastVivo<60000))return;
   lastVivo=now;lastPos=pos;
   try{fetch(ENDPOINT,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(vivoPayload(vivo.estado||"mapa"))}).catch(()=>{})}catch(e){}
 }
-setInterval(()=>{if($("game").classList.contains("on"))vivo(document.querySelector("#m-q.on")?"pregunta":"mapa");else if($("s-oracle").classList.contains("on"))vivo("oraculo")},5000);
+setInterval(()=>{if($("game").classList.contains("on"))vivo(document.querySelector("#m-q.on")?"pregunta":"mapa");else if($("s-oracle").classList.contains("on"))vivo("oraculo")},5000+Math.floor(Math.random()*3000));
 
 // ---------- PANEL DEL ORÁCULO (DOCENTE) ----------
 const DOC={alumnos:[],timer:null,sel:null};
@@ -793,7 +806,7 @@ function startDocente(){
   const dcv=$("dcv");dcv.width=MW*T;dcv.height=MH*T;
   dcv.onclick=e=>{const r=dcv.getBoundingClientRect(),x=(e.clientX-r.left)*dcv.width/r.width,y=(e.clientY-r.top)*dcv.height/r.height;
     let best=null,bd=40;visibles().forEach(a=>{const d=Math.hypot(a.x*T-x,a.y*T-y-12);if(d<bd){bd=d;best=a}});if(best)detalle(best.id)};
-  pollDoc();DOC.timer=setInterval(pollDoc,5000);docLoop();refrescarAcceso();setInterval(refrescarAcceso,60000);
+  pollDoc();DOC.timer=setInterval(pollDoc,8000);docLoop();refrescarAcceso();setInterval(refrescarAcceso,60000);
 }
 async function pollDoc(){
   try{const j=await apiDoc({accion:"vivo",sesion:A.numSesion});
@@ -893,7 +906,7 @@ setInterval(async()=>{
   const E=await cargarEstado();if(!E)return;const s=E[A.numSesion];
   if(!s||!s.abierta||(s.codigo&&!tokenOk(A.numSesion,s.id))){paused=true;document.querySelectorAll(".modal.on").forEach(m=>m.classList.remove("on"));
     gate(A.numSesion,"El Oráculo ha cerrado esta sesión. Tu progreso queda guardado en este navegador: podrás continuar cuando vuelva a abrirse.",false)}
-},45000);
+},90000+Math.floor(Math.random()*30000));
 
 // ---------- Control de acceso en el panel del Oráculo ----------
 function pintarAcceso(j){
@@ -991,7 +1004,13 @@ $("dl-go").onclick=async()=>{
   goSesion(+$("dl-ses").value,"oraculo");
 };
 if(DOCENTE){if(SELECTED&&claveDoc())startDocente();else{fillSesSelect($("dl-ses"),SEL||8);show("s-doclogin")}}
-else{if(SELECTED&&PERFIL.nombre&&PERFIL.grupo)puedeEntrar(A.numSesion).then(ok=>{if(ok)enterSession()});else if(location.hash==="#menu"&&PERFIL.nombre&&PERFIL.grupo){show("s-ses");pintarEstadoTiles()}resize();loop()}
+else{
+  let nav=false;try{nav=sessionStorage.getItem("oracle:nav")==="1";sessionStorage.removeItem("oracle:nav")}catch(e){}
+  // Al recargar la página siempre aparece la portada; solo la navegación interna lleva directamente a la sesión o al mapa
+  if(nav&&SELECTED&&PERFIL.nombre&&PERFIL.grupo)puedeEntrar(A.numSesion).then(ok=>{if(ok)enterSession()});
+  else if(nav&&location.hash==="#menu"&&PERFIL.nombre&&PERFIL.grupo){show("s-ses");pintarEstadoTiles()}
+  else show("s-start");
+  resize();loop()}
 </script>
 </body>
 </html>
