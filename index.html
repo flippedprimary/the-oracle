@@ -225,10 +225,13 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 <div class="modal" id="m-prog" role="dialog" aria-modal="true" aria-labelledby="p-title">
   <div class="card">
     <h2 id="p-title">Programar la apertura</h2>
-    <p class="sub">La sesión se abrirá y cerrará sola en estas fechas (por ejemplo, para que el alumnado repase).</p>
+    <p class="sub">Las sesiones marcadas se abrirán y cerrarán solas en estas fechas (por ejemplo, para que el alumnado repase). Todas comparten el mismo código.</p>
+    <label>Sesiones</label>
+    <div id="p-ses" style="display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 10px"></div>
+    <div class="row" style="margin-top:0"><button class="btn sec" id="p-all" type="button" style="margin:0;padding:4px 10px">Marcar todas</button><button class="btn sec" id="p-none" type="button" style="margin:0;padding:4px 10px">Ninguna</button></div>
     <label for="p-desde">Abrir desde</label><input id="p-desde" type="datetime-local">
     <label for="p-hasta">Cerrar el</label><input id="p-hasta" type="datetime-local">
-    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="p-cod" style="width:auto"> Pedir código de acceso</label>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="p-cod" style="width:auto" checked> Pedir un código de acceso (el mismo para todas)</label>
     <div class="row"><button class="btn" id="p-save">Guardar</button><button class="btn sec" id="p-cancel">Cancelar</button></div>
     <p class="status" id="p-status"></p>
   </div>
@@ -885,7 +888,7 @@ function gate(n,msg,pideCodigo){
   if(pideCodigo)setTimeout(()=>$("g-input").focus(),30);
   $("g-go").onclick=async()=>{const c=$("g-input").value.trim();if(!c)return;$("g-status").textContent="Comprobando…";
     try{const r=await fetch(ENDPOINT+"?"+new URLSearchParams({accion:"entrar",sesion:n,codigo:c}));const j=await r.json();
-      if(j.ok){try{localStorage.setItem("oracle:acc:S"+n,String(j.id))}catch(e){}if(SELECTED&&n===A.numSesion)enterSession();else goSesion(n)}
+      if(j.ok){try{(j.sesiones&&j.sesiones.length?j.sesiones:[n]).forEach(k=>localStorage.setItem("oracle:acc:S"+k,String(j.id)))}catch(e){}if(SELECTED&&n===A.numSesion)enterSession();else goSesion(n)}
       else $("g-status").textContent="Código incorrecto o sesión cerrada."}catch(e){$("g-status").textContent="No se ha podido comprobar el código."}};
 }
 $("g-input").addEventListener("keydown",e=>{if(e.key==="Enter")$("g-go").click()});
@@ -922,18 +925,27 @@ function pintarAcceso(j){
   if(j.abierta)h=`🔓 Abierta hasta ${fFecha(a.hasta)}`+(a.codigo?` · Código: <span class="codigo">${esc(a.codigo)}</span>`:" · sin código");
   else if(a.modo==="programada"&&a.desde>Date.now())h=`📅 Programada: ${fFecha(a.desde)} → ${fFecha(a.hasta)}`+(a.codigo?` · Código: <span class="codigo">${esc(a.codigo)}</span>`:"");
   else h="🔒 Cerrada";
+  if(a.sesiones&&a.sesiones.length>1&&(j.abierta||a.modo==="programada"))h+=` · Sesiones ${a.sesiones.join(", ")}`;
   $("d-acc").innerHTML="Acceso: "+h;
 }
-async function accionAcceso(params){try{const j=await apiDoc(Object.assign({accion:"acceso",sesion:A.numSesion},params));if(j.ok)pintarAcceso(j);else $("d-status").textContent=j.error==="fechas"?"Revisa las fechas.":"No se ha podido cambiar el acceso."}catch(e){$("d-status").textContent="Sin conexión con la hoja."}}
+async function accionAcceso(params){try{const j=await apiDoc(Object.assign({accion:"acceso",sesion:A.numSesion},params));if(j.ok){pintarAcceso(j);
+    if(j.programado){const b=j.programado;$("d-status").innerHTML=`📅 Sesiones ${b.sesiones.join(", ")}: ${fFecha(b.desde)} → ${fFecha(b.hasta)}`+(b.codigo?` · Código: <span class="codigo">${esc(b.codigo)}</span>`:" · sin código")}}
+  else $("d-status").textContent=j.error==="fechas"?"Revisa las fechas.":"No se ha podido cambiar el acceso."}catch(e){$("d-status").textContent="Sin conexión con la hoja."}}
 async function refrescarAcceso(){try{const j=await apiDoc({accion:"verAcceso",sesion:A.numSesion});if(j.ok)pintarAcceso(j)}catch(e){}}
 $("d-open").onclick=()=>accionAcceso({modo:"abrir",horas:4});
 $("d-close").onclick=()=>{if(confirm("¿Cerrar la sesión? El alumnado que esté jugando quedará bloqueado (su progreso se guarda)."))accionAcceso({modo:"cerrar"})};
 $("d-prog").onclick=()=>{const pad=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);const now=new Date();
+  const box=$("p-ses");box.innerHTML="";ALL.map(a=>a.numSesion).sort((x,y)=>x-y).forEach(k=>{const l=document.createElement("label");l.style.cssText="display:flex;gap:4px;align-items:center;margin:0;font-weight:normal";
+    l.innerHTML=`<input type="checkbox" value="${k}" style="width:auto"${k===A.numSesion?" checked":""}> S${k}`;box.appendChild(l)});
   $("p-desde").value=pad(now);$("p-hasta").value=pad(new Date(now.getTime()+7*86400000));$("p-status").textContent="";$("m-prog").classList.add("on")};
+$("p-all").onclick=()=>document.querySelectorAll("#p-ses input").forEach(i=>i.checked=true);
+$("p-none").onclick=()=>document.querySelectorAll("#p-ses input").forEach(i=>i.checked=false);
 $("p-cancel").onclick=()=>$("m-prog").classList.remove("on");
 $("p-save").onclick=async()=>{const d=new Date($("p-desde").value).getTime(),h=new Date($("p-hasta").value).getTime();
   if(!(h>d)){$("p-status").textContent="La fecha de cierre debe ser posterior a la de apertura.";return}
-  await accionAcceso({modo:"programar",desde:d,hasta:h,conCodigo:$("p-cod").checked?"1":"0"});$("m-prog").classList.remove("on")};
+  const ses=[...document.querySelectorAll("#p-ses input:checked")].map(i=>i.value);
+  if(!ses.length){$("p-status").textContent="Marca al menos una sesión.";return}
+  await accionAcceso({modo:"programar",desde:d,hasta:h,sesiones:ses.join(","),conCodigo:$("p-cod").checked?"1":"0"});$("m-prog").classList.remove("on")};
 
 document.body.classList.toggle("on-cover",$("s-start").classList.contains("on"));
 
